@@ -30,4 +30,16 @@ class UpdateBarangRequest extends BaseApiRequest
             'gambar_url' => ['nullable', 'string', 'url'],
         ];
     }
+
+    public function messages(): array
+    {
+        return [
+            'kode_sku.unique' => 'Kode SKU sudah terdaftar.',
+            'kategori_id.exists' => 'Kategori yang dipilih tidak valid.',
+            'gambar.image' => 'File yang diunggah harus berupa gambar.',
+            'gambar.mimes' => 'Format gambar harus JPG, PNG, atau WebP.',
+            'gambar.max' => 'Ukuran gambar maksimal 2MB.',
+            'gambar.uploaded' => 'Gambar gagal diunggah (ukuran file melebihi batas server).',
+        ];
+    }
 }

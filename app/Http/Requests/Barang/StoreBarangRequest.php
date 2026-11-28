@@ -33,6 +33,10 @@ class StoreBarangRequest extends BaseApiRequest
             'harga_beli.required' => 'Harga beli wajib diisi.',
             'harga_jual.required' => 'Harga jual wajib diisi.',
             'satuan.required' => 'Satuan barang (pcs/kg/dus/dll) wajib diisi.',
+            'gambar.image' => 'File yang diunggah harus berupa gambar.',
+            'gambar.mimes' => 'Format gambar harus JPG, PNG, atau WebP.',
+            'gambar.max' => 'Ukuran gambar maksimal 2MB.',
+            'gambar.uploaded' => 'Gambar gagal diunggah (ukuran file melebihi batas server).',
         ];
     }
 }

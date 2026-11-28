@@ -3741,9 +3741,28 @@
         }
 
         // --- Gambar Upload Helpers ---
+        const MAX_GAMBAR_BYTES = 2 * 1024 * 1024; // 2MB sesuai validasi backend (max:2048)
+        const ALLOWED_GAMBAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+        function validateGambarFile(file) {
+            if (!file) return false;
+            if (!ALLOWED_GAMBAR_TYPES.includes(file.type)) {
+                showToast('Format gambar harus JPG, PNG, atau WebP.', 'error');
+                clearGambarPreviewOnly();
+                return false;
+            }
+            if (file.size > MAX_GAMBAR_BYTES) {
+                const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+                showToast(`Ukuran gambar (${sizeMb}MB) melebihi batas maksimal 2MB.`, 'error');
+                clearGambarPreviewOnly();
+                return false;
+            }
+            return true;
+        }
+
         function handleGambarChange(event) {
             const file = event.target.files[0];
-            if (!file) return;
+            if (!validateGambarFile(file)) return;
             setGambarPreview(URL.createObjectURL(file));
         }
 
@@ -3751,7 +3770,7 @@
             event.preventDefault();
             document.getElementById('gambar-upload-area').style.borderColor = 'var(--light-border)';
             const file = event.dataTransfer.files[0];
-            if (!file || !file.type.startsWith('image/')) return;
+            if (!validateGambarFile(file)) return;
             // Assign to file input
             const dt = new DataTransfer();
             dt.items.add(file);
@@ -3906,8 +3925,20 @@
 
             try {
                 const res = await fetch(url, { method: 'POST', headers, body: formData });
-                const json = await res.json();
-                if (json.status) {
+                if (res.status === 413) {
+                    showToast('Gagal menyimpan: Ukuran file foto terlalu besar untuk server (maks. 2MB).', 'error');
+                    return;
+                }
+
+                let json = null;
+                try {
+                    json = await res.json();
+                } catch (_) {
+                    showToast(`Gagal menyimpan: Respons server tidak valid (HTTP ${res.status}).`, 'error');
+                    return;
+                }
+
+                if (json && json.status) {
                     showToast(json.message, 'success');
                     closeModal('modal-barang');
                     clearGambarPreviewOnly();
@@ -3915,7 +3946,10 @@
                     loadPosProducts();
                     loadDashboard();
                 } else {
-                    const errMsg = json.errors ? Object.values(json.errors).flat().join(', ') : (json.message || 'Periksa input');
+                    const errorList = json && json.errors ? Object.values(json.errors).flat().filter(Boolean) : [];
+                    const errMsg = errorList.length > 0
+                        ? errorList.join(', ')
+                        : (json && json.message ? json.message : `Terjadi kesalahan (HTTP ${res.status})`);
                     showToast('Gagal menyimpan: ' + errMsg, 'error');
                 }
             } catch (err) {
