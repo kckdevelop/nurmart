@@ -112,6 +112,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/barang', [BarangController::class, 'store']);
         Route::post('/barang/{id}', [BarangController::class, 'update']); // Support multipart/form-data upload
         Route::put('/barang/{id}', [BarangController::class, 'update']);
+        Route::patch('/barang/{id}/toggle-hidden', [BarangController::class, 'toggleHidden']);
         Route::delete('/barang/{id}/gambar', [BarangController::class, 'destroyGambar']); // Hapus gambar saja
         Route::delete('/barang/{id}', [BarangController::class, 'destroy']);
 

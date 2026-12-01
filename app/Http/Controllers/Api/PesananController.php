@@ -35,8 +35,8 @@ class PesananController extends Controller
     {
         $query = Barang::with(['kategori', 'bundles']);
 
-        // Hanya produk dengan stok > 0 yang ditampilkan kepada pelanggan
-        $query->where('stok', '>', 0);
+        // Hanya produk yang tidak disembunyikan dan stok > 0 yang ditampilkan kepada pelanggan
+        $query->visible()->where('stok', '>', 0);
 
         // Filter pencarian
         if ($request->filled('search')) {

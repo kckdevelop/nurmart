@@ -31,6 +31,13 @@ class BarangController extends Controller
             $query->where('kategori_id', $request->kategori_id);
         }
 
+        // Filter produk tersembunyi
+        if ($request->boolean('exclude_hidden', false)) {
+            $query->visible();
+        } elseif ($request->has('is_hidden')) {
+            $query->where('is_hidden', $request->boolean('is_hidden'));
+        }
+
         // Sorting
         $sortBy = $request->get('sort_by', 'nama_barang');
         $sortOrder = $request->get('sort_order', 'asc');
@@ -161,6 +168,25 @@ class BarangController extends Controller
         $barang->update(['gambar_url' => null]);
 
         return $this->successResponse(null, 'Gambar produk berhasil dihapus.');
+    }
+
+    /**
+     * Toggle status hidden/tampil produk.
+     * PATCH /api/barang/{id}/toggle-hidden
+     */
+    public function toggleHidden(int $id): JsonResponse
+    {
+        $barang = Barang::with(['kategori', 'bundles'])->find($id);
+
+        if (!$barang) {
+            return $this->errorResponse('Produk tidak ditemukan.', 404);
+        }
+
+        $barang->update(['is_hidden' => !$barang->is_hidden]);
+        $barang->load(['kategori', 'bundles']);
+
+        $statusText = $barang->is_hidden ? 'disembunyikan' : 'ditampilkan kembali';
+        return $this->successResponse($barang, "Produk berhasil {$statusText}.");
     }
 
     /**

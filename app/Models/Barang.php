@@ -25,6 +25,7 @@ class Barang extends Model
         'stok',
         'satuan',
         'gambar_url',
+        'is_hidden',
     ];
 
     protected $appends = ['gambar_full_url'];
@@ -35,6 +36,7 @@ class Barang extends Model
             'harga_beli' => 'float',
             'harga_jual' => 'float',
             'stok' => 'integer',
+            'is_hidden' => 'boolean',
         ];
     }
 
@@ -206,5 +208,13 @@ class Barang extends Model
     public function scopeStokMenipis(Builder $query, int $threshold = 10): Builder
     {
         return $query->where('stok', '<=', $threshold);
+    }
+
+    /**
+     * Scope for visible (non-hidden) products
+     */
+    public function scopeVisible(Builder $query): Builder
+    {
+        return $query->where('is_hidden', false);
     }
 }
