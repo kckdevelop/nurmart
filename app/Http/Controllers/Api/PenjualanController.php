@@ -53,7 +53,7 @@ class PenjualanController extends Controller
                 $processedItems = [];
 
                 foreach ($validated['items'] as $item) {
-                    $barang = Barang::lockForUpdate()->find($item['barang_id']);
+                    $barang = Barang::with('activeBundles')->lockForUpdate()->find($item['barang_id']);
 
                     if (!$barang) {
                         throw new Exception("Barang dengan ID {$item['barang_id']} tidak ditemukan.");
@@ -63,8 +63,15 @@ class PenjualanController extends Controller
                         throw new Exception("Stok '{$barang->nama_barang}' tidak mencukupi. Sisa stok: {$barang->stok}, diminta: {$item['jumlah']}.");
                     }
 
-                    $hargaJualSatuan = $item['harga_jual_satuan'] ?? $barang->harga_jual;
-                    $subtotal = $item['jumlah'] * $hargaJualSatuan;
+                    if (isset($item['harga_jual_satuan'])) {
+                        $hargaJualSatuan = (float) $item['harga_jual_satuan'];
+                        $subtotal = $item['jumlah'] * $hargaJualSatuan;
+                    } else {
+                        $kalkulasi = $barang->hitungHarga((int) $item['jumlah']);
+                        $hargaJualSatuan = $kalkulasi['harga_satuan_efektif'];
+                        $subtotal = $kalkulasi['total_harga'];
+                    }
+
                     $totalBelanja += $subtotal;
 
                     $processedItems[] = [

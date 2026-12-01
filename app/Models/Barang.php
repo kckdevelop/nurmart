@@ -103,6 +103,87 @@ class Barang extends Model
         return $this->hasMany(DetailPesanan::class, 'barang_id');
     }
 
+    public function bundles(): HasMany
+    {
+        return $this->hasMany(BarangBundle::class, 'barang_id')->orderBy('qty', 'asc');
+    }
+
+    public function activeBundles(): HasMany
+    {
+        return $this->hasMany(BarangBundle::class, 'barang_id')
+            ->where('aktif', true)
+            ->orderBy('qty', 'desc');
+    }
+
+    /**
+     * Hitung total harga pembelian berdasarkan jumlah dan aturan bundling aktif.
+     * Contoh: harga_jual 3000, bundle qty 5 = 14000.
+     * Beli 5 -> 14000, beli 7 -> 14000 + (2 * 3000) = 20000.
+     */
+    public function hitungHarga(int $jumlah): array
+    {
+        $hargaEcer = (float) $this->harga_jual;
+        $hargaNormal = $jumlah * $hargaEcer;
+
+        $bundles = $this->relationLoaded('activeBundles')
+            ? $this->activeBundles->sortByDesc('qty')->values()
+            : $this->activeBundles()->get();
+
+        $sisa = $jumlah;
+        $totalHarga = 0.0;
+        $rincianBundle = [];
+
+        foreach ($bundles as $bundle) {
+            if ($bundle->qty <= 0 || $sisa < $bundle->qty) {
+                continue;
+            }
+
+            // Hanya terapkan bundle jika memang lebih murah atau sama dengan harga ecer
+            $hargaNormalBundle = $bundle->qty * $hargaEcer;
+            if ((float) $bundle->harga_bundle >= $hargaNormalBundle) {
+                continue;
+            }
+
+            $jumlahBundle = intdiv($sisa, $bundle->qty);
+            if ($jumlahBundle > 0) {
+                $subtotalBundle = $jumlahBundle * (float) $bundle->harga_bundle;
+                $totalHarga += $subtotalBundle;
+                $sisa -= ($jumlahBundle * $bundle->qty);
+
+                $rincianBundle[] = [
+                    'bundle_id' => $bundle->id,
+                    'nama_bundle' => $bundle->nama_bundle ?: "Paket {$bundle->qty} {$this->satuan}",
+                    'qty_per_bundle' => $bundle->qty,
+                    'jumlah_bundle' => $jumlahBundle,
+                    'harga_bundle' => (float) $bundle->harga_bundle,
+                    'subtotal' => $subtotalBundle,
+                ];
+            }
+        }
+
+        $subtotalEcer = $sisa * $hargaEcer;
+        $totalHarga += $subtotalEcer;
+
+        return [
+            'barang_id' => $this->id,
+            'nama_barang' => $this->nama_barang,
+            'satuan' => $this->satuan,
+            'jumlah' => $jumlah,
+            'harga_ecer' => $hargaEcer,
+            'harga_normal' => $hargaNormal,
+            'total_harga' => $totalHarga,
+            'harga_satuan_efektif' => $jumlah > 0 ? round($totalHarga / $jumlah, 2) : $hargaEcer,
+            'total_hemat' => max(0.0, $hargaNormal - $totalHarga),
+            'is_bundle_applied' => count($rincianBundle) > 0,
+            'rincian_bundle' => $rincianBundle,
+            'sisa_ecer' => [
+                'jumlah' => $sisa,
+                'harga_satuan' => $hargaEcer,
+                'subtotal' => $subtotalEcer,
+            ],
+        ];
+    }
+
     /**
      * Scope for searching by keyword (sku, barcode, or name)
      */

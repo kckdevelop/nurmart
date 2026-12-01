@@ -33,7 +33,7 @@ class PesananController extends Controller
      */
     public function getProdukKatalog(Request $request): JsonResponse
     {
-        $query = Barang::with('kategori');
+        $query = Barang::with(['kategori', 'bundles']);
 
         // Hanya produk dengan stok > 0 yang ditampilkan kepada pelanggan
         $query->where('stok', '>', 0);
@@ -142,7 +142,7 @@ class PesananController extends Controller
 
                 // 1. Verifikasi ketersediaan stok & kunci baris (lockForUpdate)
                 foreach ($validated['items'] as $item) {
-                    $barang = Barang::lockForUpdate()->find($item['barang_id']);
+                    $barang = Barang::with('activeBundles')->lockForUpdate()->find($item['barang_id']);
 
                     if (!$barang) {
                         throw new Exception("Produk dengan ID {$item['barang_id']} tidak ditemukan.");
@@ -152,8 +152,9 @@ class PesananController extends Controller
                         throw new Exception("Stok '{$barang->nama_barang}' tidak mencukupi. Sisa stok yang tersedia: {$barang->stok}, dipesan: {$item['jumlah']}. Silakan sesuaikan jumlah pesanan.");
                     }
 
-                    $hargaSatuan = $barang->harga_jual;
-                    $subtotal = $item['jumlah'] * $hargaSatuan;
+                    $kalkulasi = $barang->hitungHarga((int) $item['jumlah']);
+                    $hargaSatuan = $kalkulasi['harga_satuan_efektif'];
+                    $subtotal = $kalkulasi['total_harga'];
                     $totalHarga += $subtotal;
 
                     $processedItems[] = [

@@ -19,6 +19,11 @@ class StoreBarangRequest extends BaseApiRequest
             'satuan' => ['required', 'string', 'max:20'],
             'gambar' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
             'gambar_url' => ['nullable', 'string', 'url'],
+            'bundles' => ['nullable', 'array'],
+            'bundles.*.qty' => ['required_with:bundles', 'integer', 'min:2', 'distinct'],
+            'bundles.*.harga_bundle' => ['required_with:bundles', 'numeric', 'min:0'],
+            'bundles.*.nama_bundle' => ['nullable', 'string', 'max:100'],
+            'bundles.*.aktif' => ['nullable', 'boolean'],
         ];
     }
 

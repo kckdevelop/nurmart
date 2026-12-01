@@ -1136,6 +1136,44 @@
         @keyframes spin {
             to { transform: rotate(360deg); }
         }
+        .bundle-promo-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            margin-top: 6px;
+            margin-bottom: 6px;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 700;
+            background: #ecfdf5;
+            color: #047857;
+            border: 1px solid #a7f3d0;
+        }
+        dialog.public-detail-dialog {
+            border: none;
+            border-radius: 18px;
+            padding: 0;
+            width: min(560px, 94vw);
+            max-height: 90vh;
+            margin: auto;
+            background: #ffffff;
+            color: var(--text-main);
+            box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);
+        }
+        dialog.public-detail-dialog[open] {
+            display: flex;
+            flex-direction: column;
+        }
+        dialog.public-detail-dialog:modal {
+            overscroll-behavior: contain;
+        }
+        dialog.public-detail-dialog::backdrop {
+            overflow: hidden;
+            overscroll-behavior: contain;
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(4px);
+        }
     </style>
 </head>
 <body>
@@ -1570,19 +1608,25 @@
                     `;
                 }
 
+                const activeBundles = (p.bundles || []).filter(b => b.aktif);
+                const bundlePromoHtml = activeBundles.length > 0
+                    ? `<div class="bundle-promo-tag"><i class="fa-solid fa-tags"></i> Beli ${activeBundles[0].qty} = ${formatRupiah(activeBundles[0].harga_bundle)}</div>`
+                    : '';
+
                 return `
                     <div class="product-card" id="card-product-${p.id}">
-                        <div class="product-image-wrap">
+                        <div class="product-image-wrap" style="cursor: pointer;" onclick="openPublicProductDetail(${p.id})" title="Lihat detail & harga bundling">
                             ${imgHtml}
                             <span class="product-category-tag">${p.kategori ? p.kategori.nama_kategori : 'Umum'}</span>
                             ${stockBadgeHtml}
                         </div>
                         <div class="product-body">
-                            <h3 class="product-name" title="${p.nama_barang}">${p.nama_barang}</h3>
+                            <h3 class="product-name" style="cursor: pointer;" onclick="openPublicProductDetail(${p.id})" title="${p.nama_barang}">${p.nama_barang}</h3>
                             <div class="product-meta">
                                 <span><i class="fa-solid fa-barcode"></i> ${p.kode_sku || '-'}</span>
                                 <span>Satuan: <strong>${p.satuan || 'pcs'}</strong></span>
                             </div>
+                            ${bundlePromoHtml}
                             <div class="product-price">
                                 ${formatRupiah(p.harga_jual)} <span>/ ${p.satuan || 'pcs'}</span>
                             </div>
@@ -1969,6 +2013,150 @@
 
         function closeSuccessModal() {
             document.getElementById('successModalOverlay').classList.remove('open');
+        }
+    </script>
+    <!-- Public Product Detail & Bundling Dialog -->
+    <dialog id="publicDetailDialog" class="public-detail-dialog" closedby="any" aria-labelledby="publicDetailTitle">
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:16px 20px; border-bottom:1px solid var(--light-border);">
+            <h2 id="publicDetailTitle" style="font-size:16px; font-weight:800; margin:0; display:flex; align-items:center; gap:8px;">
+                <i class="fa-solid fa-box-open" style="color:var(--primary);"></i> Detail Produk
+            </h2>
+            <form method="dialog" style="margin:0;">
+                <button type="submit" aria-label="Tutup" style="background:#f1f5f9; border:none; border-radius:50%; width:32px; height:32px; cursor:pointer; font-size:16px; color:var(--text-muted);">&times;</button>
+            </form>
+        </div>
+        <div id="publicDetailBody" style="padding:18px 20px; overflow-y:auto;"></div>
+        <div style="padding:12px 20px; border-top:1px solid var(--light-border); display:flex; justify-content:flex-end; gap:8px;">
+            <form method="dialog" style="margin:0;">
+                <button type="submit" autofocus style="padding:8px 16px; border-radius:8px; border:1px solid var(--light-border); background:#fff; cursor:pointer; font-weight:600;">Tutup</button>
+            </form>
+        </div>
+    </dialog>
+
+    <script>
+        if (!('closedBy' in HTMLDialogElement.prototype)) {
+            const outside = (e, dialog) => {
+                const r = dialog.getBoundingClientRect();
+                return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+            };
+            const d = document.getElementById('publicDetailDialog');
+            if (d) {
+                let pressedOutside = false;
+                d.addEventListener('pointerdown', (e) => { pressedOutside = outside(e, d); });
+                d.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e, d)) d.close(); });
+            }
+        }
+
+        function openPublicProductDetail(productId) {
+            const p = allProducts.find(item => item.id === productId);
+            if (!p) return;
+
+            const dialog = document.getElementById('publicDetailDialog');
+            const title = document.getElementById('publicDetailTitle');
+            const body = document.getElementById('publicDetailBody');
+
+            title.innerHTML = `<i class="fa-solid fa-box-open" style="color:var(--primary);"></i> ${p.nama_barang}`;
+
+            const imgHtml = p.gambar_full_url
+                ? `<img src="${p.gambar_full_url}" alt="${p.nama_barang}" style="width:90px;height:90px;object-fit:cover;border-radius:12px;border:1px solid var(--light-border);flex-shrink:0;">`
+                : `<div style="width:90px;height:90px;border-radius:12px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:26px;flex-shrink:0;"><i class="fa-solid fa-basket-shopping"></i></div>`;
+
+            const activeBundles = (p.bundles || []).filter(b => b.aktif);
+            const bundlesHtml = activeBundles.length > 0
+                ? activeBundles.map(b => {
+                    const normal = b.qty * Number(p.harga_jual || 0);
+                    const hemat = Math.max(0, normal - Number(b.harga_bundle || 0));
+                    return `
+                        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:10px;background:#f0fdf4;border:1px solid #bbf7d0;margin-bottom:8px;">
+                            <div>
+                                <div style="font-weight:700;color:#065f46;font-size:13px;">${b.nama_bundle || `Paket ${b.qty} ${p.satuan || 'pcs'}`}</div>
+                                <div style="font-size:12px;color:#047857;">Beli ${b.qty} ${p.satuan || 'pcs'} (Normal ${formatRupiah(normal)})</div>
+                            </div>
+                            <div style="text-align:right;">
+                                <div style="font-weight:800;color:#047857;font-size:14px;">${formatRupiah(b.harga_bundle)}</div>
+                                ${hemat > 0 ? `<div style="font-size:11px;color:#15803d;font-weight:700;">Hemat ${formatRupiah(hemat)}</div>` : ''}
+                            </div>
+                        </div>
+                    `;
+                }).join('')
+                : `<div style="padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px dashed var(--light-border);color:var(--text-muted);font-size:13px;">Tidak ada paket bundling untuk produk ini.</div>`;
+
+            const defaultQty = activeBundles.length > 0 ? activeBundles[0].qty : 5;
+
+            body.innerHTML = `
+                <div style="display:flex;gap:14px;align-items:center;margin-bottom:16px;">
+                    ${imgHtml}
+                    <div>
+                        <div style="font-size:16px;font-weight:800;">${p.nama_barang}</div>
+                        <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
+                            ${p.kategori ? p.kategori.nama_kategori : 'Umum'} &bull; Stok: <strong>${p.stok} ${p.satuan || 'pcs'}</strong>
+                        </div>
+                        <div style="font-size:18px;font-weight:800;color:var(--primary);margin-top:6px;">
+                            ${formatRupiah(p.harga_jual)} <span style="font-size:12px;font-weight:500;color:var(--text-muted);">/ ${p.satuan || 'pcs'} (ecer)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-bottom:16px;">
+                    <div style="font-size:13px;font-weight:700;margin-bottom:8px;">
+                        <i class="fa-solid fa-tags" style="color:var(--primary);"></i> Paket Harga Bundling
+                    </div>
+                    ${bundlesHtml}
+                </div>
+
+                <div style="background:#f8fafc;border:1px solid var(--light-border);border-radius:12px;padding:12px;">
+                    <div style="font-size:13px;font-weight:700;margin-bottom:8px;">
+                        <i class="fa-solid fa-calculator" style="color:var(--primary);"></i> Cek Total Harga
+                    </div>
+                    <div style="display:flex;gap:8px;align-items:center;">
+                        <input type="number" id="public-sim-qty" min="1" max="${p.stok}" value="${defaultQty}" style="width:100px;padding:8px 10px;border:1px solid var(--light-border);border-radius:8px;font-weight:700;">
+                        <span style="font-size:13px;color:var(--text-muted);">${p.satuan || 'pcs'}</span>
+                        <button type="button" onclick="cekHargaPublikDetail(${p.id})" style="padding:8px 14px;border-radius:8px;border:none;background:var(--primary);color:white;font-weight:700;cursor:pointer;">
+                            Cek Harga
+                        </button>
+                    </div>
+                    <div id="public-sim-result" style="margin-top:10px;font-size:13px;"></div>
+                </div>
+            `;
+
+            dialog.showModal();
+            cekHargaPublikDetail(p.id);
+        }
+
+        async function cekHargaPublikDetail(productId) {
+            const qty = parseInt(document.getElementById('public-sim-qty')?.value || '1', 10);
+            const resEl = document.getElementById('public-sim-result');
+            if (!qty || qty < 1) {
+                resEl.innerHTML = `<span style="color:#dc2626;">Jumlah minimal 1.</span>`;
+                return;
+            }
+            resEl.innerHTML = `<span style="color:var(--text-muted);">Menghitung...</span>`;
+
+            try {
+                const res = await fetch('/api/public/cek-harga', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: JSON.stringify({ barang_id: productId, jumlah: qty })
+                });
+                const json = await res.json();
+                if (!json.status || !json.data) {
+                    resEl.innerHTML = `<span style="color:#dc2626;">${json.message || 'Gagal menghitung.'}</span>`;
+                    return;
+                }
+                const d = json.data;
+                resEl.innerHTML = `
+                    <div style="background:white;border:1px solid ${d.is_bundle_applied ? '#86efac' : 'var(--light-border)'};border-radius:10px;padding:10px 12px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;">
+                            <span>Total (${d.jumlah} ${d.satuan}):</span>
+                            <strong style="font-size:16px;color:var(--primary);">${formatRupiah(d.total_harga)}</strong>
+                        </div>
+                        ${d.total_hemat > 0 ? `<div style="font-size:12px;color:#15803d;margin-top:4px;font-weight:700;">Hemat ${formatRupiah(d.total_hemat)} dari harga normal ${formatRupiah(d.harga_normal)}!</div>` : ''}
+                    </div>
+                `;
+            } catch (err) {
+                console.error(err);
+                resEl.innerHTML = `<span style="color:#dc2626;">Terjadi kesalahan jaringan.</span>`;
+            }
         }
     </script>
 </body>

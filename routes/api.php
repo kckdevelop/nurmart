@@ -29,6 +29,7 @@ Route::get('/pesanan/{id}/cetak-struk', [PesananController::class, 'cetakStrukPd
 // Public Catalog & Order (Akses Umum untuk Pemesanan Barang)
 Route::get('/public/produk', [PesananController::class, 'getProdukKatalog']);
 Route::post('/public/cek-stok', [PesananController::class, 'cekStok']);
+Route::post('/public/cek-harga', [BarangController::class, 'cekHarga']);
 Route::post('/public/pesanan', [PesananController::class, 'storePesanan']);
 Route::get('/public/pesanan/{id}/cetak-struk', [PesananController::class, 'cetakStrukPdf']);
 
@@ -57,8 +58,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Barang / Produk (Read-only - untuk tampil di halaman POS)
     Route::get('/barang/stok-menipis', [BarangController::class, 'stokMenipis']);
+    Route::post('/barang/cek-harga', [BarangController::class, 'cekHarga']);
     Route::get('/barang', [BarangController::class, 'index']);
     Route::get('/barang/{id}', [BarangController::class, 'show']);
+    Route::get('/barang/{id}/bundles', [BarangController::class, 'getBundles']);
 
     // Penjualan / Transaksi POS (Kasir & Pemilik)
     Route::get('/penjualan', [PenjualanController::class, 'index']);
@@ -111,6 +114,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/barang/{id}', [BarangController::class, 'update']);
         Route::delete('/barang/{id}/gambar', [BarangController::class, 'destroyGambar']); // Hapus gambar saja
         Route::delete('/barang/{id}', [BarangController::class, 'destroy']);
+
+        // Master Data: Bundle Produk (hanya pemilik)
+        Route::post('/barang/{id}/bundles', [BarangController::class, 'storeBundle']);
+        Route::put('/barang/{id}/bundles/{bundleId}', [BarangController::class, 'updateBundle']);
+        Route::delete('/barang/{id}/bundles/{bundleId}', [BarangController::class, 'destroyBundle']);
 
         // Purchasing / Belanja Barang (hanya pemilik)
         Route::get('/belanja', [BelanjaController::class, 'index']);

@@ -1321,6 +1321,61 @@
             align-items: center;
             gap: 4px;
         }
+        /* Native Dialog for Detail Produk & Bundling */
+        dialog.detail-dialog {
+            border: none;
+            border-radius: 16px;
+            padding: 0;
+            width: min(640px, 94vw);
+            max-height: 90vh;
+            margin: auto;
+            background: #ffffff;
+            color: var(--text-main);
+            box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);
+        }
+        dialog.detail-dialog[open] {
+            display: flex;
+            flex-direction: column;
+        }
+        dialog.detail-dialog:modal {
+            overscroll-behavior: contain;
+        }
+        dialog.detail-dialog::backdrop {
+            overflow: hidden;
+            overscroll-behavior: contain;
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(4px);
+        }
+        .bundle-badge-mini {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-top: 4px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            background: #ecfdf5;
+            color: #047857;
+            border: 1px solid #a7f3d0;
+        }
+        .bundle-row-form {
+            display: grid;
+            grid-template-columns: 90px 1fr 1fr auto;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        .bundle-card-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            margin-bottom: 8px;
+        }
     </style>
 </head>
 <body>
@@ -2516,6 +2571,20 @@
                         </div>
                     </div>
 
+                    <!-- Aturan Harga Bundling -->
+                    <div class="form-group" style="background: #f8fafc; border: 1px solid var(--light-border); border-radius: 10px; padding: 12px; margin-bottom: 14px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                            <label style="margin: 0; font-weight: 700; color: var(--text-main);">
+                                <i class="fa-solid fa-tags" style="color: var(--primary);"></i> Harga Bundling (Opsional)
+                            </label>
+                            <button type="button" class="btn-sm-action" onclick="addBundleFormRow()" style="font-size: 12px; padding: 4px 10px;">
+                                <i class="fa-solid fa-plus"></i> Tambah Paket
+                            </button>
+                        </div>
+                        <p style="font-size: 11px; color: var(--text-muted); margin: 0 0 10px;">Contoh: Ecer 3.000, jika beli 5 pcs menjadi 14.000.</p>
+                        <div id="barang-bundles-container"></div>
+                    </div>
+
                     <!-- Upload / Edit Gambar Produk -->
                     <div class="form-group" style="margin-top: 4px;">
                         <label>Foto Produk</label>
@@ -2565,6 +2634,26 @@
             </form>
         </div>
     </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL DETAIL PRODUK & BUNDLING             -->
+    <!-- ========================================== -->
+    <dialog id="modal-detail-barang" class="detail-dialog" closedby="any" aria-labelledby="detail-barang-title">
+        <div class="modal-header">
+            <h3 id="detail-barang-title"><i class="fa-solid fa-box-open" style="color: var(--primary);"></i> Detail Produk</h3>
+            <form method="dialog" style="margin:0;">
+                <button type="submit" class="modal-close" aria-label="Tutup">&times;</button>
+            </form>
+        </div>
+        <div class="modal-body" id="detail-barang-body" style="overflow-y: auto;">
+            <!-- Loaded dynamically -->
+        </div>
+        <div class="modal-footer">
+            <form method="dialog" style="margin:0;">
+                <button type="submit" class="btn-sm-action" autofocus>Tutup</button>
+            </form>
+        </div>
+    </dialog>
 
     <!-- ========================================== -->
     <!-- MODAL 4: TAMBAH / EDIT PENGGUNA & KASIR    -->
@@ -3691,12 +3780,17 @@
                             ? `<img src="${b.gambar_full_url}" alt="${b.nama_barang}" style="width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid var(--light-border);cursor:pointer;" onclick="showGambarModal('${b.gambar_full_url}','${b.nama_barang}')">`
                             : `<div style="width:48px;height:48px;border-radius:8px;background:var(--light-bg);border:1px dashed var(--light-border);display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:18px;"><i class="fa-solid fa-image"></i></div>`;
 
+                        const activeBundles = (b.bundles || []).filter(bnd => bnd.aktif);
+                        const bundleBadgeHtml = activeBundles.length > 0
+                            ? `<div><span class="bundle-badge-mini"><i class="fa-solid fa-tags"></i> ${activeBundles.length} Paket Bundle</span></div>`
+                            : '';
+
                         return `
                             <tr>
                                 <td style="text-align:center;">${imgHtml}</td>
                                 <td><code>${b.kode_sku}</code></td>
                                 <td><small>${b.barcode || '-'}</small></td>
-                                <td style="font-weight: 700;">${b.nama_barang}</td>
+                                <td style="font-weight: 700;">${b.nama_barang}${bundleBadgeHtml}</td>
                                 <td>${b.kategori?.nama_kategori || '-'}</td>
                                 <td>${formatRupiah(b.harga_beli)}</td>
                                 <td style="font-weight: 700; color: var(--primary);">${formatRupiah(b.harga_jual)}</td>
@@ -3705,8 +3799,9 @@
                                 <td>${statusBadge}</td>
                                 <td>
                                     <div style="display: flex; gap: 4px;">
-                                        <button class="btn-sm-action" onclick="openEditBarangModal(${b.id})"><i class="fa-solid fa-pen"></i></button>
-                                        <button class="btn-sm-action danger" onclick="deleteBarang(${b.id})"><i class="fa-solid fa-trash"></i></button>
+                                        <button class="btn-sm-action" onclick="openDetailBarangModal(${b.id})" title="Detail Produk & Bundling"><i class="fa-solid fa-eye"></i></button>
+                                        <button class="btn-sm-action" onclick="openEditBarangModal(${b.id})" title="Edit Produk"><i class="fa-solid fa-pen"></i></button>
+                                        <button class="btn-sm-action danger" onclick="deleteBarang(${b.id})" title="Hapus Produk"><i class="fa-solid fa-trash"></i></button>
                                     </div>
                                 </td>
                             </tr>
@@ -3723,6 +3818,25 @@
             select.innerHTML = allCategories.map(c => `<option value="${c.id}">${c.nama_kategori}</option>`).join('');
         }
 
+        function addBundleFormRow(qty = '', harga = '', nama = '') {
+            const container = document.getElementById('barang-bundles-container');
+            const row = document.createElement('div');
+            row.className = 'bundle-row-form';
+            row.innerHTML = `
+                <input type="number" class="form-control bundle-qty-input" min="2" placeholder="Qty (5)" value="${qty}" required>
+                <input type="number" class="form-control bundle-harga-input" min="0" placeholder="Harga Paket (14000)" value="${harga}" required>
+                <input type="text" class="form-control bundle-nama-input" placeholder="Nama Paket (opsional)" value="${nama}">
+                <button type="button" class="btn-sm-action danger" onclick="this.parentElement.remove()" title="Hapus baris"><i class="fa-solid fa-trash"></i></button>
+            `;
+            container.appendChild(row);
+        }
+
+        function setBundleFormRows(bundles = []) {
+            const container = document.getElementById('barang-bundles-container');
+            container.innerHTML = '';
+            (bundles || []).forEach(b => addBundleFormRow(b.qty, b.harga_bundle, b.nama_bundle || ''));
+        }
+
         function openTambahBarangModal() {
             document.getElementById('modal-barang-title').innerHTML = `<i class="fa-solid fa-box-open" style="color: var(--primary);"></i> Tambah Produk Baru`;
             document.getElementById('barang-id').value = '';
@@ -3733,6 +3847,7 @@
             document.getElementById('input-barang-jual').value = '';
             document.getElementById('input-barang-stok').value = '10';
             document.getElementById('input-barang-satuan').value = 'pcs';
+            setBundleFormRows([]);
             // Reset gambar area sepenuhnya untuk mode tambah
             document.getElementById('gambar-existing-wrap').style.display = 'none';
             document.getElementById('gambar-upload-area').style.display = 'block';
@@ -3879,6 +3994,7 @@
             document.getElementById('input-barang-jual').value = item.harga_jual;
             document.getElementById('input-barang-stok').value = item.stok;
             document.getElementById('input-barang-satuan').value = item.satuan;
+            setBundleFormRows(item.bundles || []);
 
             // Reset file input baru
             clearGambarPreviewOnly();
@@ -3912,6 +4028,20 @@
             formData.append('harga_jual', document.getElementById('input-barang-jual').value);
             formData.append('stok', document.getElementById('input-barang-stok').value || 0);
             formData.append('satuan', document.getElementById('input-barang-satuan').value);
+            formData.append('sync_bundles', '1');
+
+            const bundleRows = document.querySelectorAll('#barang-bundles-container .bundle-row-form');
+            bundleRows.forEach((row, idx) => {
+                const qty = row.querySelector('.bundle-qty-input').value;
+                const harga = row.querySelector('.bundle-harga-input').value;
+                const nama = row.querySelector('.bundle-nama-input').value;
+                if (qty && harga !== '') {
+                    formData.append(`bundles[${idx}][qty]`, qty);
+                    formData.append(`bundles[${idx}][harga_bundle]`, harga);
+                    if (nama) formData.append(`bundles[${idx}][nama_bundle]`, nama);
+                    formData.append(`bundles[${idx}][aktif]`, '1');
+                }
+            });
 
             // Lampirkan file gambar jika ada
             const gambarFile = document.getElementById('input-barang-gambar').files[0];
@@ -3955,6 +4085,169 @@
             } catch (err) {
                 console.error(err);
                 showToast('Terjadi kesalahan jaringan', 'error');
+            }
+        }
+
+        // Light-dismiss fallback for native <dialog closedby="any">
+        if (!('closedBy' in HTMLDialogElement.prototype)) {
+            const outside = (e, dialog) => {
+                const r = dialog.getBoundingClientRect();
+                return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+            };
+            const detailDialog = document.getElementById('modal-detail-barang');
+            if (detailDialog) {
+                let pressedOutside = false;
+                detailDialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e, detailDialog); });
+                detailDialog.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e, detailDialog)) detailDialog.close(); });
+            }
+        }
+
+        async function openDetailBarangModal(id) {
+            const dialog = document.getElementById('modal-detail-barang');
+            const body = document.getElementById('detail-barang-body');
+            const title = document.getElementById('detail-barang-title');
+
+            let item = allProducts.find(p => p.id === id);
+            try {
+                const res = await fetch(`${API_BASE}/barang/${id}`, { headers: apiHeaders() });
+                const json = await res.json();
+                if (json.status && json.data) {
+                    item = json.data;
+                }
+            } catch (err) {
+                console.error(err);
+            }
+
+            if (!item) {
+                showToast('Data produk tidak ditemukan.', 'error');
+                return;
+            }
+
+            title.innerHTML = `<i class="fa-solid fa-box-open" style="color: var(--primary);"></i> Detail Produk: ${item.nama_barang}`;
+
+            const imgHtml = item.gambar_full_url
+                ? `<img src="${item.gambar_full_url}" alt="${item.nama_barang}" style="width:88px;height:88px;object-fit:cover;border-radius:12px;border:1px solid var(--light-border);flex-shrink:0;">`
+                : `<div style="width:88px;height:88px;border-radius:12px;background:var(--light-bg);border:1px dashed var(--light-border);display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:24px;flex-shrink:0;"><i class="fa-solid fa-image"></i></div>`;
+
+            const bundles = item.bundles || [];
+            const bundlesHtml = bundles.length > 0
+                ? bundles.map(b => {
+                    const hargaNormal = b.qty * Number(item.harga_jual || 0);
+                    const hemat = Math.max(0, hargaNormal - Number(b.harga_bundle || 0));
+                    return `
+                        <div class="bundle-card-item">
+                            <div>
+                                <div style="font-weight:700; color:#065f46; font-size:13px;">
+                                    ${b.nama_bundle || `Paket ${b.qty} ${item.satuan}`}
+                                    ${!b.aktif ? '<span style="color:#dc2626;font-size:11px;">(Nonaktif)</span>' : ''}
+                                </div>
+                                <div style="font-size:12px; color:#047857;">Beli ${b.qty} ${item.satuan} &bull; Normal ${formatRupiah(hargaNormal)}</div>
+                            </div>
+                            <div style="text-align:right;">
+                                <div style="font-weight:800; color:#047857; font-size:14px;">${formatRupiah(b.harga_bundle)}</div>
+                                ${hemat > 0 ? `<div style="font-size:11px; color:#15803d; font-weight:700;">Hemat ${formatRupiah(hemat)}</div>` : ''}
+                            </div>
+                        </div>
+                    `;
+                }).join('')
+                : `<div style="padding:12px; border-radius:10px; background:#f8fafc; border:1px dashed var(--light-border); color:var(--text-muted); font-size:13px; text-align:center;">Belum ada aturan harga bundling untuk produk ini.</div>`;
+
+            const defaultSimQty = bundles.length > 0 ? bundles[0].qty : 5;
+
+            body.innerHTML = `
+                <div style="display:flex; gap:14px; align-items:center; margin-bottom:16px;">
+                    ${imgHtml}
+                    <div style="flex:1; min-width:0;">
+                        <div style="font-size:16px; font-weight:800; color:var(--text-main);">${item.nama_barang}</div>
+                        <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">
+                            SKU: <code>${item.kode_sku}</code> &bull; Barcode: ${item.barcode || '-'} &bull; Kategori: ${item.kategori?.nama_kategori || '-'}
+                        </div>
+                        <div style="display:flex; gap:16px; margin-top:10px; flex-wrap:wrap;">
+                            <div><span style="font-size:11px; color:var(--text-muted);">Harga Beli</span><div style="font-weight:700;">${formatRupiah(item.harga_beli)}</div></div>
+                            <div><span style="font-size:11px; color:var(--text-muted);">Harga Ecer</span><div style="font-weight:800; color:var(--primary);">${formatRupiah(item.harga_jual)} / ${item.satuan}</div></div>
+                            <div><span style="font-size:11px; color:var(--text-muted);">Stok</span><div style="font-weight:700;">${item.stok} ${item.satuan}</div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-bottom:16px;">
+                    <h4 style="font-size:13px; font-weight:700; margin:0 0 8px; color:var(--text-main);">
+                        <i class="fa-solid fa-tags" style="color:var(--primary);"></i> Daftar Harga Bundling
+                    </h4>
+                    ${bundlesHtml}
+                </div>
+
+                <div style="background:#f8fafc; border:1px solid var(--light-border); border-radius:12px; padding:12px;">
+                    <h4 style="font-size:13px; font-weight:700; margin:0 0 8px; color:var(--text-main);">
+                        <i class="fa-solid fa-calculator" style="color:var(--primary);"></i> Cek Simulasi Harga Bundling
+                    </h4>
+                    <div style="display:flex; gap:8px; align-items:center;">
+                        <input type="number" id="simulasi-bundle-qty" class="form-control" min="1" value="${defaultSimQty}" style="max-width:120px;">
+                        <span style="font-size:13px; color:var(--text-muted);">${item.satuan}</span>
+                        <button type="button" class="btn-primary" style="padding:8px 14px;" onclick="cekHargaDetailBarang(${item.id})">
+                            <i class="fa-solid fa-check"></i> Cek Harga
+                        </button>
+                    </div>
+                    <div id="simulasi-bundle-result" style="margin-top:10px; font-size:13px;"></div>
+                </div>
+            `;
+
+            dialog.showModal();
+            cekHargaDetailBarang(item.id);
+        }
+
+        async function cekHargaDetailBarang(barangId) {
+            const qtyInput = document.getElementById('simulasi-bundle-qty');
+            const resultEl = document.getElementById('simulasi-bundle-result');
+            const jumlah = parseInt(qtyInput?.value || '1', 10);
+
+            if (!jumlah || jumlah < 1) {
+                resultEl.innerHTML = `<span style="color:#dc2626;">Jumlah minimal 1.</span>`;
+                return;
+            }
+
+            resultEl.innerHTML = `<span style="color:var(--text-muted);">Menghitung...</span>`;
+
+            try {
+                const res = await fetch(`${API_BASE}/barang/cek-harga`, {
+                    method: 'POST',
+                    headers: apiHeaders(),
+                    body: JSON.stringify({ barang_id: barangId, jumlah })
+                });
+                const json = await res.json();
+                if (!json.status || !json.data) {
+                    resultEl.innerHTML = `<span style="color:#dc2626;">${json.message || 'Gagal menghitung harga.'}</span>`;
+                    return;
+                }
+
+                const d = json.data;
+                const rincianLines = (d.rincian_bundle || []).map(r =>
+                    `<li>${r.jumlah_bundle}x ${r.nama_bundle} (${r.qty_per_bundle} ${d.satuan}) = <strong>${formatRupiah(r.subtotal)}</strong></li>`
+                );
+                if (d.sisa_ecer && d.sisa_ecer.jumlah > 0) {
+                    rincianLines.push(`<li>${d.sisa_ecer.jumlah} ${d.satuan} ecer @ ${formatRupiah(d.sisa_ecer.harga_satuan)} = <strong>${formatRupiah(d.sisa_ecer.subtotal)}</strong></li>`);
+                }
+
+                resultEl.innerHTML = `
+                    <div style="background:white; border:1px solid ${d.is_bundle_applied ? '#86efac' : 'var(--light-border)'}; border-radius:10px; padding:10px 12px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <span>Total Bayar (${d.jumlah} ${d.satuan}):</span>
+                            <strong style="font-size:16px; color:var(--primary);">${formatRupiah(d.total_harga)}</strong>
+                        </div>
+                        ${d.total_hemat > 0 ? `
+                            <div style="display:flex; justify-content:space-between; font-size:12px; color:#15803d; margin-top:4px;">
+                                <span>Harga Normal: <del>${formatRupiah(d.harga_normal)}</del></span>
+                                <strong>Hemat ${formatRupiah(d.total_hemat)}</strong>
+                            </div>
+                        ` : ''}
+                        <ul style="margin:8px 0 0 18px; padding:0; font-size:12px; color:var(--text-muted);">
+                            ${rincianLines.join('')}
+                        </ul>
+                    </div>
+                `;
+            } catch (err) {
+                console.error(err);
+                resultEl.innerHTML = `<span style="color:#dc2626;">Terjadi kesalahan jaringan.</span>`;
             }
         }
 
@@ -4092,6 +4385,169 @@
                 }
             } catch (err) {
                 showToast('Terjadi kesalahan jaringan', 'error');
+            }
+        }
+
+        // Light-dismiss fallback for native <dialog closedby="any">
+        if (!('closedBy' in HTMLDialogElement.prototype)) {
+            const outside = (e, dialog) => {
+                const r = dialog.getBoundingClientRect();
+                return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+            };
+            const detailDialog = document.getElementById('modal-detail-barang');
+            if (detailDialog) {
+                let pressedOutside = false;
+                detailDialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e, detailDialog); });
+                detailDialog.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e, detailDialog)) detailDialog.close(); });
+            }
+        }
+
+        async function openDetailBarangModal(id) {
+            const dialog = document.getElementById('modal-detail-barang');
+            const body = document.getElementById('detail-barang-body');
+            const title = document.getElementById('detail-barang-title');
+
+            let item = allProducts.find(p => p.id === id);
+            try {
+                const res = await fetch(`${API_BASE}/barang/${id}`, { headers: apiHeaders() });
+                const json = await res.json();
+                if (json.status && json.data) {
+                    item = json.data;
+                }
+            } catch (err) {
+                console.error(err);
+            }
+
+            if (!item) {
+                showToast('Data produk tidak ditemukan.', 'error');
+                return;
+            }
+
+            title.innerHTML = `<i class="fa-solid fa-box-open" style="color: var(--primary);"></i> Detail Produk: ${item.nama_barang}`;
+
+            const imgHtml = item.gambar_full_url
+                ? `<img src="${item.gambar_full_url}" alt="${item.nama_barang}" style="width:88px;height:88px;object-fit:cover;border-radius:12px;border:1px solid var(--light-border);flex-shrink:0;">`
+                : `<div style="width:88px;height:88px;border-radius:12px;background:var(--light-bg);border:1px dashed var(--light-border);display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:24px;flex-shrink:0;"><i class="fa-solid fa-image"></i></div>`;
+
+            const bundles = item.bundles || [];
+            const bundlesHtml = bundles.length > 0
+                ? bundles.map(b => {
+                    const hargaNormal = b.qty * Number(item.harga_jual || 0);
+                    const hemat = Math.max(0, hargaNormal - Number(b.harga_bundle || 0));
+                    return `
+                        <div class="bundle-card-item">
+                            <div>
+                                <div style="font-weight:700; color:#065f46; font-size:13px;">
+                                    ${b.nama_bundle || `Paket ${b.qty} ${item.satuan}`}
+                                    ${!b.aktif ? '<span style="color:#dc2626;font-size:11px;">(Nonaktif)</span>' : ''}
+                                </div>
+                                <div style="font-size:12px; color:#047857;">Beli ${b.qty} ${item.satuan} &bull; Normal ${formatRupiah(hargaNormal)}</div>
+                            </div>
+                            <div style="text-align:right;">
+                                <div style="font-weight:800; color:#047857; font-size:14px;">${formatRupiah(b.harga_bundle)}</div>
+                                ${hemat > 0 ? `<div style="font-size:11px; color:#15803d; font-weight:700;">Hemat ${formatRupiah(hemat)}</div>` : ''}
+                            </div>
+                        </div>
+                    `;
+                }).join('')
+                : `<div style="padding:12px; border-radius:10px; background:#f8fafc; border:1px dashed var(--light-border); color:var(--text-muted); font-size:13px; text-align:center;">Belum ada aturan harga bundling untuk produk ini.</div>`;
+
+            const defaultSimQty = bundles.length > 0 ? bundles[0].qty : 5;
+
+            body.innerHTML = `
+                <div style="display:flex; gap:14px; align-items:center; margin-bottom:16px;">
+                    ${imgHtml}
+                    <div style="flex:1; min-width:0;">
+                        <div style="font-size:16px; font-weight:800; color:var(--text-main);">${item.nama_barang}</div>
+                        <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">
+                            SKU: <code>${item.kode_sku}</code> &bull; Barcode: ${item.barcode || '-'} &bull; Kategori: ${item.kategori?.nama_kategori || '-'}
+                        </div>
+                        <div style="display:flex; gap:16px; margin-top:10px; flex-wrap:wrap;">
+                            <div><span style="font-size:11px; color:var(--text-muted);">Harga Beli</span><div style="font-weight:700;">${formatRupiah(item.harga_beli)}</div></div>
+                            <div><span style="font-size:11px; color:var(--text-muted);">Harga Ecer</span><div style="font-weight:800; color:var(--primary);">${formatRupiah(item.harga_jual)} / ${item.satuan}</div></div>
+                            <div><span style="font-size:11px; color:var(--text-muted);">Stok</span><div style="font-weight:700;">${item.stok} ${item.satuan}</div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-bottom:16px;">
+                    <h4 style="font-size:13px; font-weight:700; margin:0 0 8px; color:var(--text-main);">
+                        <i class="fa-solid fa-tags" style="color:var(--primary);"></i> Daftar Harga Bundling
+                    </h4>
+                    ${bundlesHtml}
+                </div>
+
+                <div style="background:#f8fafc; border:1px solid var(--light-border); border-radius:12px; padding:12px;">
+                    <h4 style="font-size:13px; font-weight:700; margin:0 0 8px; color:var(--text-main);">
+                        <i class="fa-solid fa-calculator" style="color:var(--primary);"></i> Cek Simulasi Harga Bundling
+                    </h4>
+                    <div style="display:flex; gap:8px; align-items:center;">
+                        <input type="number" id="simulasi-bundle-qty" class="form-control" min="1" value="${defaultSimQty}" style="max-width:120px;">
+                        <span style="font-size:13px; color:var(--text-muted);">${item.satuan}</span>
+                        <button type="button" class="btn-primary" style="padding:8px 14px;" onclick="cekHargaDetailBarang(${item.id})">
+                            <i class="fa-solid fa-check"></i> Cek Harga
+                        </button>
+                    </div>
+                    <div id="simulasi-bundle-result" style="margin-top:10px; font-size:13px;"></div>
+                </div>
+            `;
+
+            dialog.showModal();
+            cekHargaDetailBarang(item.id);
+        }
+
+        async function cekHargaDetailBarang(barangId) {
+            const qtyInput = document.getElementById('simulasi-bundle-qty');
+            const resultEl = document.getElementById('simulasi-bundle-result');
+            const jumlah = parseInt(qtyInput?.value || '1', 10);
+
+            if (!jumlah || jumlah < 1) {
+                resultEl.innerHTML = `<span style="color:#dc2626;">Jumlah minimal 1.</span>`;
+                return;
+            }
+
+            resultEl.innerHTML = `<span style="color:var(--text-muted);">Menghitung...</span>`;
+
+            try {
+                const res = await fetch(`${API_BASE}/barang/cek-harga`, {
+                    method: 'POST',
+                    headers: apiHeaders(),
+                    body: JSON.stringify({ barang_id: barangId, jumlah })
+                });
+                const json = await res.json();
+                if (!json.status || !json.data) {
+                    resultEl.innerHTML = `<span style="color:#dc2626;">${json.message || 'Gagal menghitung harga.'}</span>`;
+                    return;
+                }
+
+                const d = json.data;
+                const rincianLines = (d.rincian_bundle || []).map(r =>
+                    `<li>${r.jumlah_bundle}x ${r.nama_bundle} (${r.qty_per_bundle} ${d.satuan}) = <strong>${formatRupiah(r.subtotal)}</strong></li>`
+                );
+                if (d.sisa_ecer && d.sisa_ecer.jumlah > 0) {
+                    rincianLines.push(`<li>${d.sisa_ecer.jumlah} ${d.satuan} ecer @ ${formatRupiah(d.sisa_ecer.harga_satuan)} = <strong>${formatRupiah(d.sisa_ecer.subtotal)}</strong></li>`);
+                }
+
+                resultEl.innerHTML = `
+                    <div style="background:white; border:1px solid ${d.is_bundle_applied ? '#86efac' : 'var(--light-border)'}; border-radius:10px; padding:10px 12px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <span>Total Bayar (${d.jumlah} ${d.satuan}):</span>
+                            <strong style="font-size:16px; color:var(--primary);">${formatRupiah(d.total_harga)}</strong>
+                        </div>
+                        ${d.total_hemat > 0 ? `
+                            <div style="display:flex; justify-content:space-between; font-size:12px; color:#15803d; margin-top:4px;">
+                                <span>Harga Normal: <del>${formatRupiah(d.harga_normal)}</del></span>
+                                <strong>Hemat ${formatRupiah(d.total_hemat)}</strong>
+                            </div>
+                        ` : ''}
+                        <ul style="margin:8px 0 0 18px; padding:0; font-size:12px; color:var(--text-muted);">
+                            ${rincianLines.join('')}
+                        </ul>
+                    </div>
+                `;
+            } catch (err) {
+                console.error(err);
+                resultEl.innerHTML = `<span style="color:#dc2626;">Terjadi kesalahan jaringan.</span>`;
             }
         }
 

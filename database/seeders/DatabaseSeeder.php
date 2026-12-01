@@ -126,7 +126,7 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        Barang::firstOrCreate(
+        $indomie = Barang::firstOrCreate(
             ['kode_sku' => 'BRG-0005'],
             [
                 'barcode' => '8993456789012',
@@ -137,6 +137,15 @@ class DatabaseSeeder extends Seeder
                 'stok' => 120,
                 'satuan' => 'pcs',
                 'gambar_url' => null,
+            ]
+        );
+
+        \App\Models\BarangBundle::firstOrCreate(
+            ['barang_id' => $indomie->id, 'qty' => 5],
+            [
+                'harga_bundle' => 16000,
+                'nama_bundle' => 'Paket Hemat 5 Pcs',
+                'aktif' => true,
             ]
         );
 
