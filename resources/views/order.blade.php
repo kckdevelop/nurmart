@@ -1272,7 +1272,7 @@
                 <span id="floatingCartCount" class="cart-bar-count-badge">0</span>
             </div>
             <div>
-                <div class="cart-bar-total-label">Total Pesanan</div>
+                <div class="cart-bar-total-label">Total Pesanan <span id="floatingCartHemat" style="display:none; color:#34d399; font-weight:700; margin-left:4px;"></span></div>
                 <div id="floatingCartPrice" class="cart-bar-total-price">Rp 0</div>
             </div>
         </div>
@@ -1335,6 +1335,10 @@
                 <div class="order-summary-row">
                     <span>Total Item</span>
                     <span id="drawerTotalItems" style="font-weight: 700; color: var(--text-main);">0 pcs</span>
+                </div>
+                <div id="drawerTotalHematRow" class="order-summary-row" style="display: none; color: #059669; font-weight: 600;">
+                    <span>Hemat Bundling</span>
+                    <span id="drawerTotalHemat">-Rp 0</span>
                 </div>
                 <div class="order-summary-total">
                     <span>Total Belanja:</span>
@@ -1425,6 +1429,72 @@
             return 'Rp ' + Number(number || 0).toLocaleString('id-ID');
         }
 
+        // Hitung harga produk dengan aturan bundling & kelipatannya (sinkron dengan Barang::hitungHarga)
+        function hitungHargaItem(productOrItem, jumlah) {
+            const qty = Math.max(0, parseInt(jumlah || 0, 10));
+            const product = allProducts.find(p => p.id === productOrItem.id) || productOrItem;
+            const hargaEcer = Number(product.harga_jual || 0);
+            const hargaNormal = qty * hargaEcer;
+            const satuan = product.satuan || 'pcs';
+
+            const bundles = (product.bundles || [])
+                .filter(b => b.aktif && Number(b.qty) > 0 && Number(b.harga_bundle) < Number(b.qty) * hargaEcer)
+                .sort((a, b) => Number(b.qty) - Number(a.qty));
+
+            let sisa = qty;
+            let totalHarga = 0;
+            const rincianBundle = [];
+
+            for (const bundle of bundles) {
+                const bundleQty = Number(bundle.qty);
+                if (sisa < bundleQty) continue;
+
+                const jumlahBundle = Math.floor(sisa / bundleQty);
+                if (jumlahBundle > 0) {
+                    const subtotalBundle = jumlahBundle * Number(bundle.harga_bundle);
+                    totalHarga += subtotalBundle;
+                    sisa -= jumlahBundle * bundleQty;
+
+                    rincianBundle.push({
+                        bundle_id: bundle.id,
+                        nama_bundle: bundle.nama_bundle || `Paket ${bundleQty} ${satuan}`,
+                        qty_per_bundle: bundleQty,
+                        jumlah_bundle: jumlahBundle,
+                        harga_bundle: Number(bundle.harga_bundle),
+                        subtotal: subtotalBundle
+                    });
+                }
+            }
+
+            const subtotalEcer = sisa * hargaEcer;
+            totalHarga += subtotalEcer;
+
+            return {
+                jumlah: qty,
+                satuan,
+                harga_ecer: hargaEcer,
+                harga_normal: hargaNormal,
+                total_harga: totalHarga,
+                total_hemat: Math.max(0, hargaNormal - totalHarga),
+                is_bundle_applied: rincianBundle.length > 0,
+                rincian_bundle: rincianBundle,
+                sisa_ecer: {
+                    jumlah: sisa,
+                    harga_satuan: hargaEcer,
+                    subtotal: subtotalEcer
+                }
+            };
+        }
+
+        function formatBundleRecapText(calc) {
+            if (!calc.is_bundle_applied) return '';
+            const parts = calc.rincian_bundle.map(b => `${b.jumlah_bundle}x ${b.nama_bundle}`);
+            if (calc.sisa_ecer.jumlah > 0) {
+                parts.push(`${calc.sisa_ecer.jumlah} ${calc.satuan} ecer`);
+            }
+            return parts.join(' + ');
+        }
+
         // Show Toast Feedback
         function showToast(message, type = 'success') {
             const container = document.getElementById('toastContainer');
@@ -1465,9 +1535,21 @@
 
                 if (result.status && result.data) {
                     allProducts = result.data.filter(p => Number(p.stok || 0) > 0);
+                    // Sinkronkan item keranjang tersimpan dengan data produk & bundling terbaru
+                    Object.keys(cart).forEach(pid => {
+                        const prod = allProducts.find(p => p.id === Number(pid));
+                        if (prod) {
+                            cart[pid].harga_jual = prod.harga_jual;
+                            cart[pid].stok = Number(prod.stok || 0);
+                            cart[pid].satuan = prod.satuan || 'pcs';
+                            cart[pid].gambar_full_url = prod.gambar_full_url;
+                            cart[pid].bundles = prod.bundles || [];
+                        }
+                    });
                     extractCategories(allProducts);
                     renderProducts();
                     renderCategoryPills();
+                    updateFloatingCartBar();
                 } else {
                     grid.innerHTML = `<div class="state-empty"><i class="fa-solid fa-box-open"></i><p>Belum ada produk yang tersedia.</p></div>`;
                 }
@@ -1613,6 +1695,14 @@
                     ? `<div class="bundle-promo-tag"><i class="fa-solid fa-tags"></i> Beli ${activeBundles[0].qty} = ${formatRupiah(activeBundles[0].harga_bundle)}</div>`
                     : '';
 
+                const itemCalc = qty > 0 ? hitungHargaItem(p, qty) : null;
+                const bundleRecapHtml = (itemCalc && itemCalc.is_bundle_applied)
+                    ? `<div style="font-size:11px;font-weight:700;color:#047857;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;padding:4px 8px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                           <span><i class="fa-solid fa-check-circle"></i> ${formatBundleRecapText(itemCalc)}</span>
+                           <span>${formatRupiah(itemCalc.total_harga)}</span>
+                       </div>`
+                    : '';
+
                 return `
                     <div class="product-card" id="card-product-${p.id}">
                         <div class="product-image-wrap" style="cursor: pointer;" onclick="openPublicProductDetail(${p.id})" title="Lihat detail & harga bundling">
@@ -1630,6 +1720,7 @@
                             <div class="product-price">
                                 ${formatRupiah(p.harga_jual)} <span>/ ${p.satuan || 'pcs'}</span>
                             </div>
+                            ${bundleRecapHtml}
                             ${actionHtml}
                         </div>
                     </div>
@@ -1679,6 +1770,7 @@
                 stok: stock,
                 satuan: product.satuan || 'pcs',
                 gambar_full_url: product.gambar_full_url,
+                bundles: product.bundles || [],
                 quantity: 1
             };
 
@@ -1786,14 +1878,18 @@
             const headerCount = document.getElementById('cart-header-count');
             const floatingCount = document.getElementById('floatingCartCount');
             const floatingPrice = document.getElementById('floatingCartPrice');
+            const floatingHemat = document.getElementById('floatingCartHemat');
 
             const items = Object.values(cart);
             let totalQty = 0;
             let totalPrice = 0;
+            let totalHemat = 0;
 
             items.forEach(item => {
+                const calc = hitungHargaItem(item, item.quantity);
                 totalQty += item.quantity;
-                totalPrice += item.quantity * item.harga_jual;
+                totalPrice += calc.total_harga;
+                totalHemat += calc.total_hemat;
             });
 
             if (totalQty > 0) {
@@ -1802,9 +1898,18 @@
                 headerCount.textContent = totalQty;
                 floatingCount.textContent = totalQty;
                 floatingPrice.textContent = formatRupiah(totalPrice);
+                if (floatingHemat) {
+                    if (totalHemat > 0) {
+                        floatingHemat.style.display = 'inline';
+                        floatingHemat.textContent = `(Hemat ${formatRupiah(totalHemat)})`;
+                    } else {
+                        floatingHemat.style.display = 'none';
+                    }
+                }
             } else {
                 bar.classList.remove('visible');
                 headerCount.style.display = 'none';
+                if (floatingHemat) floatingHemat.style.display = 'none';
             }
         }
 
@@ -1831,11 +1936,14 @@
             const listContainer = document.getElementById('cartDrawerList');
             const totalItemsEl = document.getElementById('drawerTotalItems');
             const totalPriceEl = document.getElementById('drawerTotalPrice');
+            const totalHematRow = document.getElementById('drawerTotalHematRow');
+            const totalHematEl = document.getElementById('drawerTotalHemat');
             const btnSubmit = document.getElementById('btnSubmitOrder');
 
             const items = Object.values(cart);
             let totalQty = 0;
             let totalPrice = 0;
+            let totalHemat = 0;
 
             if (items.length === 0) {
                 listContainer.innerHTML = `
@@ -1847,6 +1955,7 @@
                 `;
                 totalItemsEl.textContent = '0 pcs';
                 totalPriceEl.textContent = 'Rp 0';
+                if (totalHematRow) totalHematRow.style.display = 'none';
                 btnSubmit.disabled = true;
                 return;
             }
@@ -1855,10 +1964,21 @@
 
             listContainer.innerHTML = items.map(item => {
                 totalQty += item.quantity;
-                const subtotal = item.quantity * item.harga_jual;
+                const calc = hitungHargaItem(item, item.quantity);
+                const subtotal = calc.total_harga;
                 totalPrice += subtotal;
+                totalHemat += calc.total_hemat;
 
                 const isMax = item.quantity >= item.stok;
+                const bundleInfoHtml = calc.is_bundle_applied
+                    ? `<div style="font-size:11px; color:#047857; font-weight:700; margin-top:2px;">
+                           <i class="fa-solid fa-tags"></i> ${formatBundleRecapText(calc)}
+                           ${calc.total_hemat > 0 ? `<span style="background:#dcfce7; padding:1px 5px; border-radius:4px; margin-left:4px;">Hemat ${formatRupiah(calc.total_hemat)}</span>` : ''}
+                       </div>`
+                    : '';
+                const subtotalHtml = calc.is_bundle_applied && calc.total_hemat > 0
+                    ? `<span style="text-decoration:line-through; color:#94a3b8; font-size:11px; font-weight:500; margin-right:5px;">${formatRupiah(calc.harga_normal)}</span>${formatRupiah(subtotal)}`
+                    : formatRupiah(subtotal);
 
                 return `
                     <div class="cart-item-card">
@@ -1869,7 +1989,8 @@
                         <div class="cart-item-info">
                             <div class="cart-item-title" title="${item.nama_barang}">${item.nama_barang}</div>
                             <div class="cart-item-price">${formatRupiah(item.harga_jual)} / ${item.satuan}</div>
-                            <div class="cart-item-subtotal">${formatRupiah(subtotal)}</div>
+                            ${bundleInfoHtml}
+                            <div class="cart-item-subtotal">${subtotalHtml}</div>
                         </div>
                         <div class="cart-item-controls">
                             <div class="cart-mini-counter">
@@ -1891,6 +2012,14 @@
 
             totalItemsEl.textContent = `${totalQty} item`;
             totalPriceEl.textContent = formatRupiah(totalPrice);
+            if (totalHematRow && totalHematEl) {
+                if (totalHemat > 0) {
+                    totalHematRow.style.display = 'flex';
+                    totalHematEl.textContent = `-${formatRupiah(totalHemat)}`;
+                } else {
+                    totalHematRow.style.display = 'none';
+                }
+            }
         }
 
         // Submit Order to Server

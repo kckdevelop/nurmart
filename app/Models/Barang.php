@@ -166,6 +166,15 @@ class Barang extends Model
         $subtotalEcer = $sisa * $hargaEcer;
         $totalHarga += $subtotalEcer;
 
+        $rekapParts = array_map(
+            fn (array $b) => "{$b['jumlah_bundle']}x {$b['nama_bundle']}",
+            $rincianBundle
+        );
+        if ($sisa > 0 && count($rincianBundle) > 0) {
+            $rekapParts[] = "{$sisa} {$this->satuan} ecer";
+        }
+        $rekapTeks = count($rincianBundle) > 0 ? implode(' + ', $rekapParts) : '';
+
         return [
             'barang_id' => $this->id,
             'nama_barang' => $this->nama_barang,
@@ -177,6 +186,7 @@ class Barang extends Model
             'harga_satuan_efektif' => $jumlah > 0 ? round($totalHarga / $jumlah, 2) : $hargaEcer,
             'total_hemat' => max(0.0, $hargaNormal - $totalHarga),
             'is_bundle_applied' => count($rincianBundle) > 0,
+            'rekap_teks' => $rekapTeks,
             'rincian_bundle' => $rincianBundle,
             'sisa_ecer' => [
                 'jumlah' => $sisa,

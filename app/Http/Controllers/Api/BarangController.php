@@ -352,25 +352,33 @@ class BarangController extends Controller
             $barangs = Barang::with('activeBundles')->whereIn('id', $barangIds)->get()->keyBy('id');
 
             $hasilItems = [];
+            $totalQty = 0;
             $totalNormal = 0.0;
             $totalBayar = 0.0;
+            $jumlahItemBundling = 0;
 
             foreach ($items as $item) {
                 $barang = $barangs->get($item['barang_id']);
                 $kalkulasi = $barang->hitungHarga((int) $item['jumlah']);
                 $kalkulasi['bundles_tersedia'] = $barang->activeBundles->values();
 
+                $totalQty += $kalkulasi['jumlah'];
                 $totalNormal += $kalkulasi['harga_normal'];
                 $totalBayar += $kalkulasi['total_harga'];
+                if ($kalkulasi['is_bundle_applied']) {
+                    $jumlahItemBundling++;
+                }
                 $hasilItems[] = $kalkulasi;
             }
 
             return $this->successResponse([
                 'items' => $hasilItems,
                 'ringkasan' => [
+                    'total_qty' => $totalQty,
                     'total_normal' => $totalNormal,
                     'total_bayar' => $totalBayar,
                     'total_hemat' => max(0.0, $totalNormal - $totalBayar),
+                    'jumlah_item_bundling' => $jumlahItemBundling,
                 ],
             ], 'Simulasi perhitungan harga bundling berhasil.');
         }

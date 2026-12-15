@@ -3580,8 +3580,54 @@
             renderCart();
         }
 
+        function hitungHargaPosBarang(barang, jumlah) {
+            const qty = Math.max(0, parseInt(jumlah || 0, 10));
+            const hargaEcer = Number(barang.harga_jual || 0);
+            const hargaNormal = qty * hargaEcer;
+            const satuan = barang.satuan || 'pcs';
+
+            const bundles = (barang.bundles || [])
+                .filter(b => b.aktif && Number(b.qty) > 0 && Number(b.harga_bundle) < Number(b.qty) * hargaEcer)
+                .sort((a, b) => Number(b.qty) - Number(a.qty));
+
+            let sisa = qty;
+            let totalHarga = 0;
+            const rincianBundle = [];
+
+            for (const bundle of bundles) {
+                const bundleQty = Number(bundle.qty);
+                if (sisa < bundleQty) continue;
+
+                const jumlahBundle = Math.floor(sisa / bundleQty);
+                if (jumlahBundle > 0) {
+                    const subtotalBundle = jumlahBundle * Number(bundle.harga_bundle);
+                    totalHarga += subtotalBundle;
+                    sisa -= jumlahBundle * bundleQty;
+                    rincianBundle.push({
+                        nama_bundle: bundle.nama_bundle || `Paket ${bundleQty} ${satuan}`,
+                        jumlah_bundle: jumlahBundle,
+                        subtotal: subtotalBundle
+                    });
+                }
+            }
+
+            totalHarga += sisa * hargaEcer;
+            const parts = rincianBundle.map(b => `${b.jumlah_bundle}x ${b.nama_bundle}`);
+            if (sisa > 0 && rincianBundle.length > 0) {
+                parts.push(`${sisa} ${satuan} ecer`);
+            }
+
+            return {
+                total_harga: totalHarga,
+                harga_normal: hargaNormal,
+                total_hemat: Math.max(0, hargaNormal - totalHarga),
+                is_bundle_applied: rincianBundle.length > 0,
+                recap_text: parts.join(' + ')
+            };
+        }
+
         function getCartTotal() {
-            return cart.reduce((acc, curr) => acc + (curr.jumlah * curr.barang.harga_jual), 0);
+            return cart.reduce((acc, curr) => acc + hitungHargaPosBarang(curr.barang, curr.jumlah).total_harga, 0);
         }
 
         function renderCart() {
@@ -3610,11 +3656,17 @@
             totalRpEl.innerText = formatRupiah(totalRp);
             btnCheckout.disabled = false;
 
-            container.innerHTML = cart.map(item => `
+            container.innerHTML = cart.map(item => {
+                const calc = hitungHargaPosBarang(item.barang, item.jumlah);
+                const priceLine = calc.is_bundle_applied
+                    ? `${calc.recap_text} = <span style="text-decoration:line-through; color:var(--text-muted); font-size:11px;">${formatRupiah(calc.harga_normal)}</span> <strong style="color:#047857;">${formatRupiah(calc.total_harga)}</strong>`
+                    : `${formatRupiah(item.barang.harga_jual)} x ${item.jumlah} = <strong>${formatRupiah(calc.total_harga)}</strong>`;
+
+                return `
                 <div class="cart-row">
                     <div style="flex: 1; padding-right: 8px;">
                         <div class="cart-row-title">${item.barang.nama_barang}</div>
-                        <div class="cart-row-price">${formatRupiah(item.barang.harga_jual)} x ${item.jumlah} = <strong>${formatRupiah(item.barang.harga_jual * item.jumlah)}</strong></div>
+                        <div class="cart-row-price">${priceLine}</div>
                     </div>
                     <div class="cart-qty-ctrl">
                         <button class="btn-qty" onclick="updateCartQty(${item.barang.id}, -1)">-</button>
@@ -3622,7 +3674,8 @@
                         <button class="btn-qty" onclick="updateCartQty(${item.barang.id}, 1)">+</button>
                     </div>
                 </div>
-            `).join('');
+            `;
+            }).join('');
         }
 
         // POS Checkout & Payment
